@@ -147,6 +147,9 @@ export default function CategoriesPage() {
                 <th className="py-3 px-5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
                   Category Name
                 </th>
+                <th className="py-3 px-5 text-xs font-semibold uppercase tracking-wider text-neutral-500 w-36">
+                  Products
+                </th>
                 <th className="py-3 px-5 text-xs font-semibold uppercase tracking-wider text-neutral-500 text-right w-40">
                   Actions
                 </th>
@@ -161,6 +164,11 @@ export default function CategoriesPage() {
                   <td className="py-3.5 px-5 text-sm font-medium text-[#1E1E1E]">
                     {cat.name}
                   </td>
+                  <td className="py-3.5 px-5 text-sm">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-700">
+                      {cat.products_count ?? 0} product{(cat.products_count ?? 0) === 1 ? '' : 's'}
+                    </span>
+                  </td>
                   <td className="py-3.5 px-5 text-sm text-right space-x-3">
                     <button
                       onClick={() => handleEdit(cat)}
@@ -170,7 +178,13 @@ export default function CategoriesPage() {
                     </button>
                     <button
                       onClick={() => handleDelete(cat.id)}
-                      className="font-medium text-red-600 hover:underline cursor-pointer"
+                      disabled={(cat.products_count ?? 0) > 0}
+                      title={
+                        (cat.products_count ?? 0) > 0
+                          ? 'Cannot delete category with existing products'
+                          : 'Delete category'
+                      }
+                      className="font-medium text-red-600 hover:underline cursor-pointer disabled:text-neutral-300 disabled:no-underline disabled:cursor-not-allowed"
                     >
                       Delete
                     </button>

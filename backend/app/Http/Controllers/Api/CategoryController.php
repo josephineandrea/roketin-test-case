@@ -14,7 +14,7 @@ class CategoryController extends Controller
      */
     public function index(): JsonResponse
     {
-        $categories = Category::all();
+        $categories = Category::withCount('products')->get();
 
         return response()->json([
             'data' => $categories,
@@ -41,7 +41,7 @@ class CategoryController extends Controller
      */
     public function show(string $id): JsonResponse
     {
-        $category = Category::findOrFail($id);
+        $category = Category::withCount('products')->findOrFail($id);
 
         return response()->json([
             'data' => $category,

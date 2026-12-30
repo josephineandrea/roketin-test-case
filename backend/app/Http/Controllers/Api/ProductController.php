@@ -14,7 +14,7 @@ class ProductController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $products = Product::with('category');
+        $products = Product::with('category')->withCount('orderDetails');
         if ($request->filled('search')) {
             $products->where('name', 'like', '%' . $request->search . '%');
         }
@@ -53,7 +53,7 @@ class ProductController extends Controller
      */
     public function show(string $id): JsonResponse
     {
-        $product = Product::findOrFail($id);
+        $product = Product::with('category')->withCount('orderDetails')->findOrFail($id);
 
         return response()->json([
             'data' => $product,
@@ -85,8 +85,20 @@ class ProductController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(string $id): JsonResponse
     {
-        //
+        $product = Product::findOrFail($id);
+
+        if ($product->orderDetails()->exists()) {
+            return response()->json([
+                'message' => 'Cannot delete product because it is referenced by existing orders.',
+            ], 400);
+        }
+
+        $product->delete();
+
+        return response()->json([
+            'message' => 'Product deleted successfully.',
+        ]);
     }
 }

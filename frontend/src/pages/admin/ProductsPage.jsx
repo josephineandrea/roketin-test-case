@@ -21,6 +21,8 @@ export default function ProductsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState('');
 
   const fetchData = async () => {
     setLoading(true);
@@ -43,15 +45,23 @@ export default function ProductsPage() {
     fetchData();
   }, []);
 
-  const totalPages = Math.max(1, Math.ceil(products.length / ITEMS_PER_PAGE));
+  const filteredProducts = products.filter((p) => {
+    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
+    const matchCategory =
+      !filterCategory ||
+      String(p.category_id ?? p.category?.id) === String(filterCategory);
+    return matchSearch && matchCategory;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / ITEMS_PER_PAGE));
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const paginatedProducts = products.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedProducts = filteredProducts.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   useEffect(() => {
     if (currentPage > totalPages) {
       setCurrentPage(totalPages);
     }
-  }, [products.length, currentPage, totalPages]);
+  }, [filteredProducts.length, currentPage, totalPages]);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -220,14 +230,29 @@ export default function ProductsPage() {
             <label className="block text-xs font-semibold uppercase tracking-wider text-neutral-600 mb-1.5">
               Image URL (optional)
             </label>
-            <input
-              type="url"
-              name="image"
-              placeholder="https://example.com/image.jpg"
-              value={form.image}
-              onChange={handleChange}
-              className="w-full px-3.5 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-[#1E1E1E] placeholder:text-neutral-400 focus:outline-none focus:border-[#00704A] focus:ring-1 focus:ring-[#00704A] transition"
-            />
+            <div className="flex items-center gap-3">
+              <input
+                type="url"
+                name="image"
+                placeholder="https://example.com/image.jpg"
+                value={form.image}
+                onChange={handleChange}
+                className="flex-1 px-3.5 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-[#1E1E1E] placeholder:text-neutral-400 focus:outline-none focus:border-[#00704A] focus:ring-1 focus:ring-[#00704A] transition"
+              />
+              {form.image && (
+                <img
+                  src={form.image}
+                  alt="Preview"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  onLoad={(e) => {
+                    e.currentTarget.style.display = 'block';
+                  }}
+                  className="w-10 h-10 rounded-lg object-cover border border-neutral-200 bg-neutral-100 shrink-0"
+                />
+              )}
+            </div>
           </div>
 
           <div className="sm:col-span-2 lg:col-span-4">
@@ -267,14 +292,42 @@ export default function ProductsPage() {
       </form>
 
       <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-neutral-200 bg-neutral-50/50 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <input
+            type="text"
+            placeholder="Search products by name..."
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-full sm:w-64 px-3.5 py-2 bg-white border border-neutral-300 rounded-lg text-sm text-[#1E1E1E] placeholder:text-neutral-400 focus:outline-none focus:border-[#00704A] focus:ring-1 focus:ring-[#00704A]"
+          />
+          <select
+            value={filterCategory}
+            onChange={(e) => {
+              setFilterCategory(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="px-3.5 py-2 bg-white border border-neutral-300 rounded-lg text-sm text-[#1E1E1E] focus:outline-none focus:border-[#00704A] focus:ring-1 focus:ring-[#00704A]"
+          >
+            <option value="">All Categories</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="overflow-x-auto">
           {loading ? (
             <p className="text-center text-sm text-neutral-500 py-10">
               Loading products...
             </p>
-          ) : products.length === 0 ? (
+          ) : filteredProducts.length === 0 ? (
             <p className="text-center text-sm text-neutral-500 py-10">
-              No products yet. Add one above.
+              No products found.
             </p>
           ) : (
             <table className="w-full text-left border-collapse min-w-[700px]">
@@ -348,7 +401,13 @@ export default function ProductsPage() {
                       </button>
                       <button
                         onClick={() => handleDelete(product.id)}
-                        className="font-medium text-red-600 hover:underline cursor-pointer"
+                        disabled={(product.order_details_count ?? 0) > 0}
+                        title={
+                          (product.order_details_count ?? 0) > 0
+                            ? 'Cannot delete product with existing orders'
+                            : 'Delete product'
+                        }
+                        className="font-medium text-red-600 hover:underline cursor-pointer disabled:text-neutral-300 disabled:no-underline disabled:cursor-not-allowed"
                       >
                         Delete
                       </button>
@@ -360,14 +419,14 @@ export default function ProductsPage() {
           )}
         </div>
 
-        {!loading && products.length > 0 && (
+        {!loading && filteredProducts.length > 0 && (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-neutral-200 bg-neutral-50/50 text-sm">
             <span className="text-neutral-500">
               Showing <span className="font-medium text-[#1E1E1E]">{startIndex + 1}</span>–
               <span className="font-medium text-[#1E1E1E]">
-                {Math.min(startIndex + ITEMS_PER_PAGE, products.length)}
+                {Math.min(startIndex + ITEMS_PER_PAGE, filteredProducts.length)}
               </span>{' '}
-              of <span className="font-medium text-[#1E1E1E]">{products.length}</span> products
+              of <span className="font-medium text-[#1E1E1E]">{filteredProducts.length}</span> products
             </span>
 
             <div className="flex items-center gap-2">

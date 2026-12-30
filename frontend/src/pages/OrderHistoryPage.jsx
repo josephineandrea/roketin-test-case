@@ -64,13 +64,16 @@ export default function OrderHistoryPage() {
 
   const statusBadge = (status) => {
     const s = (status || 'pending').toLowerCase();
-    if (s === 'completed' || s === 'paid' || s === 'done') {
+    if (s === 'completed' || s === 'paid') {
       return 'bg-[#00704A]/10 text-[#00704A] border-[#00704A]/20';
+    }
+    if (s === 'shipped') {
+      return 'bg-blue-50 text-blue-700 border-blue-200';
     }
     if (s === 'cancelled' || s === 'canceled') {
       return 'bg-red-50 text-red-600 border-red-200';
     }
-    return 'bg-neutral-100 text-neutral-700 border-neutral-200';
+    return 'bg-amber-50 text-amber-700 border-amber-200';
   };
 
   return (
@@ -83,7 +86,7 @@ export default function OrderHistoryPage() {
             Order History
           </h1>
           <p className="text-sm text-neutral-500 mt-1">
-            View your past orders and their status.
+            View your past orders, shipping details, and current status.
           </p>
         </div>
 
@@ -123,7 +126,8 @@ export default function OrderHistoryPage() {
           <div className="space-y-4">
             {orders.map((order) => {
               const isOpen = expandedId === order.id;
-              const items = order.items ?? order.order_items ?? [];
+              const items =
+                order.order_details ?? order.items ?? order.order_items ?? [];
               const totalPrice =
                 order.total_price ??
                 order.total ??
@@ -153,12 +157,13 @@ export default function OrderHistoryPage() {
                             order.status
                           )}`}
                         >
-                          {order.status || 'Pending'}
+                          {order.status || 'pending'}
                         </span>
                       </div>
                       <p className="text-xs text-neutral-400 mt-1">
                         {formatDate(order.created_at)}
                         {order.customer_name ? ` · ${order.customer_name}` : ''}
+                        {items.length > 0 ? ` · ${items.length} item(s)` : ''}
                       </p>
                     </div>
 
@@ -173,36 +178,71 @@ export default function OrderHistoryPage() {
                   </button>
 
                   {isOpen && (
-                    <div className="border-t border-neutral-100 bg-[#FAFAFA] px-5 py-4 space-y-2.5">
-                      {items.length === 0 ? (
-                        <p className="text-xs text-neutral-400">
-                          No item details available.
-                        </p>
-                      ) : (
-                        items.map((item, idx) => (
-                          <div
-                            key={item.id ?? idx}
-                            className="flex items-center justify-between text-sm"
-                          >
-                            <div className="text-[#1E1E1E]">
-                              <span className="font-medium">
-                                {item.product?.name ??
-                                  item.product_name ??
-                                  `Product #${item.product_id}`}
-                              </span>
-                              <span className="text-neutral-400 ml-2">
-                                × {item.quantity ?? item.qty ?? 1}
-                              </span>
-                            </div>
-                            <span className="font-medium text-[#1E1E1E]">
-                              {formatRupiah(
-                                (item.price ?? item.product?.price ?? 0) *
-                                  (item.quantity ?? item.qty ?? 1)
-                              )}
-                            </span>
+                    <div className="border-t border-neutral-100 bg-[#FAFAFA] px-5 py-4 space-y-4">
+                      {(order.customer_phone || order.shipping_address) && (
+                        <div className="bg-white border border-neutral-200 rounded-lg p-3.5 text-sm space-y-1">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                            Shipping Information
                           </div>
-                        ))
+                          <p className="font-medium text-[#1E1E1E]">
+                            {order.customer_name}
+                            {order.customer_phone
+                              ? ` · ${order.customer_phone}`
+                              : ''}
+                          </p>
+                          <p className="text-neutral-600 whitespace-pre-line">
+                            {order.shipping_address || '-'}
+                          </p>
+                        </div>
                       )}
+
+                      <div className="space-y-2">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                          Ordered Items
+                        </div>
+                        {items.length === 0 ? (
+                          <p className="text-xs text-neutral-400">
+                            No item details available.
+                          </p>
+                        ) : (
+                          items.map((item, idx) => {
+                            const qty = item.quantity ?? item.qty ?? 1;
+                            const unitPrice =
+                              item.price ?? item.product?.price ?? 0;
+                            const subtotal = item.subtotal ?? unitPrice * qty;
+                            return (
+                              <div
+                                key={item.id ?? idx}
+                                className="flex items-center justify-between gap-3 bg-white border border-neutral-200 rounded-lg px-3.5 py-2.5 text-sm"
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <img
+                                    src={
+                                      item.product?.image ||
+                                      'https://placehold.co/64x64/png?text=No+Img'
+                                    }
+                                    alt={item.product?.name || 'Product'}
+                                    className="w-10 h-10 rounded-md object-cover bg-neutral-100 border border-neutral-200 shrink-0"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-[#1E1E1E] truncate">
+                                      {item.product?.name ??
+                                        item.product_name ??
+                                        `Product #${item.product_id}`}
+                                    </p>
+                                    <p className="text-xs text-neutral-400">
+                                      {formatRupiah(unitPrice)} × {qty}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="font-semibold text-[#1E1E1E] shrink-0">
+                                  {formatRupiah(subtotal)}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

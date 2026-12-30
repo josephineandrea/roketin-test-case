@@ -25,6 +25,7 @@ export default function Navbar({ cartCount = 0 }) {
     } finally {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.removeItem('cart');
       setOpenProfile(false);
       navigate('/login');
     }
@@ -59,6 +60,12 @@ export default function Navbar({ cartCount = 0 }) {
           <NavLink to="/orders" className={navClass}>
             Order History
           </NavLink>
+
+          {isLoggedIn && user?.role === 'admin' && (
+            <NavLink to="/admin/dashboard" className={navClass}>
+              Admin
+            </NavLink>
+          )}
 
           {isLoggedIn ? (
             <div className="relative">

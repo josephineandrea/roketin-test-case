@@ -2,6 +2,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
 const navItems = [
+  { label: 'Dashboard', to: '/admin/dashboard' },
   { label: 'Categories', to: '/admin/categories' },
   { label: 'Products', to: '/admin/products' },
   { label: 'Orders', to: '/admin/orders' },
@@ -17,6 +18,7 @@ export default function AdminLayout() {
     } finally {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      localStorage.removeItem('cart');
       navigate('/login');
     }
   };
@@ -52,7 +54,13 @@ export default function AdminLayout() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-neutral-100">
+        <div className="p-4 border-t border-neutral-100 space-y-1">
+          <NavLink
+            to="/"
+            className="block px-4 py-2 rounded-lg text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-[#1E1E1E] transition"
+          >
+            View Storefront
+          </NavLink>
           <button
             onClick={handleLogout}
             className="w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-neutral-600 hover:bg-red-50 hover:text-red-600 transition cursor-pointer"

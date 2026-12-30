@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
@@ -14,12 +15,27 @@ class OrderController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $orders = Order::with('orderDetails.product')->latest()->get();
+        $user = $request->user();
+        $query = Order::with(['orderDetails.product', 'user:id,name,email'])->latest();
+
+        if ($user->role !== 'admin') {
+            $query->where('user_id', $user->id);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('customer_name', 'like', "%{$search}%")
+                  ->orWhere('customer_phone', 'like', "%{$search}%")
+                  ->orWhere('shipping_address', 'like', "%{$search}%")
+                  ->orWhere('id', $search);
+            });
+        }
 
         return response()->json([
-            'data' => $orders,
+            'data' => $query->get(),
         ]);
     }
 
@@ -29,6 +45,9 @@ class OrderController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'customer_name' => 'nullable|string|max:255',
+            'customer_phone' => 'required|string|max:30',
+            'shipping_address' => 'required|string|max:1000',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.quantity' => 'required|integer|min:1',
@@ -58,9 +77,15 @@ class OrderController extends Controller
                 ];
             }
 
+            $customerName = !empty(trim($validated['customer_name'] ?? ''))
+                ? trim($validated['customer_name'])
+                : ($request->user()->name ?? 'Guest');
+
             $order = Order::create([
                 'user_id' => $request->user()->id ?? null,
-                'customer_name' => $request->user()->name ?? 'Guest',
+                'customer_name' => $customerName,
+                'customer_phone' => trim($validated['customer_phone']),
+                'shipping_address' => trim($validated['shipping_address']),
                 'total' => $total,
                 'status' => 'completed',
             ]);
@@ -69,7 +94,7 @@ class OrderController extends Controller
 
             return response()->json([
                 'message' => 'Order successfully created',
-                'data' => $order->load('orderDetails.product'),
+                'data' => $order->load(['orderDetails.product', 'user:id,name,email']),
             ], 201);
         });
     }
@@ -77,24 +102,49 @@ class OrderController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id): JsonResponse
     {
-        //
+        $order = Order::with(['orderDetails.product', 'user:id,name,email'])->findOrFail($id);
+
+        if ($request->user()->role !== 'admin' && $order->user_id !== $request->user()->id) {
+            return response()->json([
+                'message' => 'Forbidden.',
+            ], 403);
+        }
+
+        return response()->json([
+            'data' => $order,
+        ]);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Admin dashboard summary statistics.
      */
-    public function update(Request $request, string $id)
+    public function summary(): JsonResponse
     {
-        //
-    }
+        $totalProducts = Product::count();
+        $totalCategories = Category::count();
+        $totalOrders = Order::count();
+        $totalRevenue = Order::sum('total');
+        $lowStockProducts = Product::with('category')
+            ->where('stock', '<=', 5)
+            ->orderBy('stock', 'asc')
+            ->limit(5)
+            ->get();
+        $recentOrders = Order::with('orderDetails.product')
+            ->latest()
+            ->limit(5)
+            ->get();
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return response()->json([
+            'data' => [
+                'total_products' => $totalProducts,
+                'total_categories' => $totalCategories,
+                'total_orders' => $totalOrders,
+                'total_revenue' => (int) $totalRevenue,
+                'low_stock_products' => $lowStockProducts,
+                'recent_orders' => $recentOrders,
+            ],
+        ]);
     }
 }

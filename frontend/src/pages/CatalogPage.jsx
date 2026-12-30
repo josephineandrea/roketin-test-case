@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
 import ProductCard from '../components/ProductCard';
 
 export default function CatalogPage() {
-  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -13,6 +12,7 @@ export default function CatalogPage() {
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalQty, setModalQty] = useState(1);
+  const [notice, setNotice] = useState(null);
   const [cart, setCart] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('cart')) || [];
@@ -22,23 +22,42 @@ export default function CatalogPage() {
   });
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchCategories = async () => {
+      try {
+        const catRes = await api.get('/categories');
+        setCategories(catRes.data.data ?? catRes.data);
+      } catch (err) {
+        console.error('Failed to load categories:', err);
+      }
+    };
+    fetchCategories();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const [prodRes, catRes] = await Promise.all([
-          api.get('/products'),
-          api.get('/categories'),
-        ]);
+        const params = {};
+        if (search.trim()) params.search = search.trim();
+        if (selectedCategory !== 'all') params.category_id = selectedCategory;
+
+        const prodRes = await api.get('/products', { params });
         setProducts(prodRes.data.data ?? prodRes.data);
-        setCategories(catRes.data.data ?? catRes.data);
       } catch (err) {
         console.error('Failed to load catalog:', err);
       } finally {
         setLoading(false);
       }
-    };
-    fetchData();
-  }, []);
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [search, selectedCategory]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 3500);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   const handleOpenModal = (product) => {
     setSelectedProduct(product);
@@ -47,7 +66,10 @@ export default function CatalogPage() {
 
   const addToCart = (product, amount = 1) => {
     if (!localStorage.getItem('token')) {
-      navigate('/login');
+      setNotice({
+        type: 'auth',
+        message: 'Please sign in first to add items to your cart.',
+      });
       return;
     }
 
@@ -55,9 +77,10 @@ export default function CatalogPage() {
       const existing = prev.find((item) => item.id === product.id);
       let updated;
       if (existing) {
+        const nextQty = Math.min(existing.qty + amount, product.stock);
         updated = prev.map((item) =>
           item.id === product.id
-            ? { ...item, qty: Math.min(item.qty + amount, product.stock) }
+            ? { ...item, ...product, qty: nextQty }
             : item
         );
       } else {
@@ -69,17 +92,14 @@ export default function CatalogPage() {
       localStorage.setItem('cart', JSON.stringify(updated));
       return updated;
     });
+
+    setNotice({
+      type: 'success',
+      message: `${product.name} added to cart.`,
+    });
   };
 
   const totalCartItems = cart.reduce((sum, item) => sum + item.qty, 0);
-
-  const filteredProducts = products.filter((p) => {
-    const matchCategory =
-      selectedCategory === 'all' ||
-      String(p.category_id ?? p.category?.id) === String(selectedCategory);
-    const matchSearch = p.name.toLowerCase().includes(search.toLowerCase());
-    return matchCategory && matchSearch;
-  });
 
   const formatRupiah = (num) =>
     new Intl.NumberFormat('id-ID', {
@@ -91,6 +111,27 @@ export default function CatalogPage() {
   return (
     <div className="min-h-screen w-full bg-[#F7F7F7]">
       <Navbar cartCount={totalCartItems} />
+
+      {notice && (
+        <div className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#1E1E1E] text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm">
+          <span className="flex-1">{notice.message}</span>
+          {notice.type === 'auth' ? (
+            <Link
+              to="/login"
+              className="px-3 py-1 rounded-lg bg-[#00704A] hover:bg-[#005C3C] text-white text-xs font-semibold shrink-0 transition"
+            >
+              Login
+            </Link>
+          ) : (
+            <Link
+              to="/cart"
+              className="px-3 py-1 rounded-lg bg-[#00704A] hover:bg-[#005C3C] text-white text-xs font-semibold shrink-0 transition"
+            >
+              View Cart
+            </Link>
+          )}
+        </div>
+      )}
 
       <main className="max-w-7xl mx-auto px-6 py-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
@@ -133,13 +174,13 @@ export default function CatalogPage() {
           <p className="text-center text-sm text-neutral-500 py-16">
             Loading products...
           </p>
-        ) : filteredProducts.length === 0 ? (
+        ) : products.length === 0 ? (
           <p className="text-center text-sm text-neutral-500 py-16">
             No products found.
           </p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-            {filteredProducts.map((product) => (
+            {products.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
