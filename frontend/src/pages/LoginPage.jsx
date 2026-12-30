@@ -16,13 +16,20 @@ export default function LoginPage({ onLoginSuccess }) {
 
     try {
       const res = await api.post('/login', { email, password });
-      const { token, user } = res.data;
+
+      const token = res.data.token ?? res.data.access_token;
+      const user = res.data.user;
 
       localStorage.setItem('token', token);
       localStorage.setItem('user', JSON.stringify(user));
 
       if (onLoginSuccess) onLoginSuccess(user);
-      navigate('/');
+
+      if (user?.role === 'admin') {
+        navigate('/admin', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password.');
     } finally {

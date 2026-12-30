@@ -13,6 +13,11 @@ Route::get('/user', function (Request $request) {
 
 Route::apiResource('/categories', CategoryController::class);
 Route::apiResource('/products', ProductController::class);
-Route::apiResource('/orders', OrderController::class);
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/orders', [OrderController::class, 'index']);
+    Route::post('/orders', [OrderController::class, 'store']);
+});
+
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
