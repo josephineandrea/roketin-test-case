@@ -1,4 +1,4 @@
-# MiniShop — Product Catalog & Cart
+# MiniShop: Product Catalog & Cart
 
 MiniShop is a minimalist e-commerce web application built for a Fullstack Engineer case study. It provides a responsive product catalog with server-side search and category filtering, shopping cart with live stock validation, checkout with shipping address and order confirmation summary, customer order history, and a role-protected admin dashboard to manage categories, products, and orders.
 
